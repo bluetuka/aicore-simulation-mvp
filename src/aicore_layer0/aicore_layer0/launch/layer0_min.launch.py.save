@@ -1,0 +1,58 @@
+from launch import LaunchDescription
+from launch.actions import IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch_ros.actions import Node
+from ament_index_python.packages import get_package_share_directory
+import os
+
+def generate_launch_description():
+    gazebo_share = get_package_share_directory('gazebo_ros')
+    gazebo_launch = os.path.join(gazebo_share, 'launch', 'gazebo.launch.py')
+
+    # Spawn a simple box (Gazebo built-in model name: "unit_box")
+    spawn = Node(
+        package='gazebo_ros',
+        executable='spawn_entity.py',
+        arguments=[
+            '-entity', 'aicore_box',
+            '-topic', 'robot_description',
+            '-x', '0', '-y', '0', '-z', '0.5'
+        ],
+        output='screen'
+    )
+
+    # Publish a minimal robot_description (a tiny box URDF) so spawn_entity can read it.
+    robot_state_pub = Node(
+        package='robot_state_publisher',
+        executable='robot_state_publisher',
+        output='screen',
+        parameters=[{
+            'robot_description': r"""
+<robot name="aicore_box">
+  <link name="base_link">
+    <inertial>
+      <mass value="1.0"/>
+      <origin xyz="0 0 0"/>
+      <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0"/>
+      <geometry><box size="0.5 0.5 0.2"/></geometry>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0"/>
+      <geometry><box size="0.5 0.5 0.2"/></geometry>
+    </collision>
+  </link>
+</robot>
+"""
+        }]
+    )
+
+    return LaunchDescription([
+        IncludeLaunchDescription(PythonLaunchDescriptionSource(gazebo_launch)),
+        robot_state_pub,
+        spawn
+    ])
